@@ -1,0 +1,7 @@
+export ZDOTDIR="$HOME"
+export EDITOR="nano"
+export VISUAL="$EDITOR"
+export PAGER="less"
+export LESS="-R"
+export COLORTERM="truecolor"
+export TERM="xterm-256color"
