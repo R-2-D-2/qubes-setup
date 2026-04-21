@@ -1,0 +1,196 @@
+// Qubes OS Plymouth theme — Darth Vader animation
+// Base structure: renehoj/qubes-plymouth-themes (qubes-theme-ani-04)
+// Animation frames: adi1090x/plymouth-themes (pack_2/darth_vader)
+// Frames: progress-0.png … progress-114.png  (115 total)
+
+// ── Screen ─────────────────────────────────────────────────────────────────────
+screen.w      = Window.GetWidth(0);
+screen.h      = Window.GetHeight(0);
+screen.half.w = Window.GetWidth(0)  / 2;
+screen.half.h = Window.GetHeight(0) / 2;
+
+// ── State ──────────────────────────────────────────────────────────────────────
+inputs           = null;
+inputs.key_press = 0;
+
+state.status = "play";   // "play" | "pause" — pause during password entry
+state.time   = 0.0;
+
+// ── Boot progress display ─────────────────────────────────────────────────────
+bootProgress         = null;
+bootProgress.enabled = 1;
+bootProgress.show    = 0;
+bootProgress.mode    = Plymouth.GetMode();
+bootProgress.text    = bootProgress.mode + ": ";
+bootProgress.image   = Image.Text(bootProgress.text + "00%", 1, 1, 1);
+bootProgress.sprite  = Sprite();
+bootProgress.sprite.SetX(screen.half.w - bootProgress.image.GetWidth()  / 2);
+bootProgress.sprite.SetY(screen.h      - 8 * bootProgress.image.GetHeight());
+bootProgress.value   = 0;
+
+// ── Status prompt ─────────────────────────────────────────────────────────────
+statusPrompt         = null;
+statusPrompt.enabled = 0;
+statusPrompt.show    = 0;
+statusPrompt.text    = "";
+statusPrompt.sprite  = Sprite();
+
+// ── Password / question UI ────────────────────────────────────────────────────
+message     = null;
+question    = null;
+answer      = null;
+prompt      = null;
+bullets     = null;
+bullet.image = Image.Text("*", 1, 1, 1);
+
+// ── Animation — 115 Darth Vader frames ───────────────────────────────────────
+animation.frame_count = 115;
+animation.progress    = 0;
+animation.delay       = 0.05;
+animation.time        = 0;
+
+for (i = 0; i < animation.frame_count; i++) {
+    animation.frames[i] = Image("progress-" + i + ".png");
+}
+
+animation.sprite = Sprite();
+animation.sprite.SetX(
+    Window.GetX() + (screen.half.w - animation.frames[0].GetWidth()  / 2)
+);
+animation.sprite.SetY(
+    Window.GetY() + (screen.half.h - animation.frames[0].GetHeight() / 2)
+);
+
+// ── Animation tick ────────────────────────────────────────────────────────────
+fun DoAnimation() {
+    if (state.status == "play") {
+        animation.sprite.SetImage(
+            animation.frames[Math.Int(animation.progress / 2) % animation.frame_count]
+        );
+        animation.progress++;
+    }
+}
+
+// ── Refresh callback (fallback for no-delay mode) ─────────────────────────────
+fun RefreshFunction() {
+    if (animation.delay == 0) {
+        DoAnimation();
+    }
+}
+Plymouth.SetRefreshFunction(RefreshFunction);
+
+// ── Status text ───────────────────────────────────────────────────────────────
+fun UpdateStatusFunction(status) {
+    if (statusPrompt.enabled == 1 && status != null && status != "") {
+        statusPrompt.image = Image.Text(status, 1, 1, 1);
+        statusPrompt.sprite.SetX(screen.half.w - statusPrompt.image.GetWidth() / 2);
+        statusPrompt.sprite.SetY(screen.h      - 10 * statusPrompt.image.GetHeight());
+        statusPrompt.sprite.SetImage(statusPrompt.image);
+    }
+}
+Plymouth.SetUpdateStatusFunction(UpdateStatusFunction);
+
+// ── Boot progress callback ────────────────────────────────────────────────────
+fun BootProgressFunction(time, progress) {
+    if (bootProgress.enabled == 1) {
+        pVal = Math.Int(progress * 100);
+        if (bootProgress.show == 1 && pVal > bootProgress.value) {
+            bootProgress.value = pVal;
+            bootProgress.image = Image.Text(bootProgress.text + pVal + "%", 1, 1, 1);
+            bootProgress.sprite.SetImage(bootProgress.image);
+        }
+    }
+
+    if (animation.time == 0) {
+        animation.time = time;
+    }
+
+    if (animation.delay > 0 && time - animation.time > animation.delay) {
+        animation.time = time;
+        DoAnimation();
+    }
+}
+Plymouth.SetBootProgressFunction(BootProgressFunction);
+
+// ── Password prompt ───────────────────────────────────────────────────────────
+fun PasswordFunction(nil, bulletCount) {
+    state.status = "pause";
+
+    if (statusPrompt.show == 1) {
+        statusPrompt.sprite.SetOpacity(0);
+        statusPrompt.show = 0;
+    }
+
+    if (bootProgress.show == 1) {
+        bootProgress.sprite.SetOpacity(0);
+        bootProgress.show = 0;
+    }
+
+    tWidth = bulletCount * bullet.image.GetWidth();
+    sPos   = screen.half.w - tWidth / 2;
+
+    prompt.image  = Image.Text("Enter LUKS passphrase", 1, 1, 1);
+    prompt.sprite = Sprite(prompt.image);
+    prompt.sprite.SetX(screen.half.w - prompt.image.GetWidth() / 2);
+    prompt.sprite.SetY(screen.h      - 12 * prompt.image.GetHeight());
+
+    bullets = null;
+    for (i = 0; i < bulletCount; i++) {
+        bullets[i].sprite = Sprite(bullet.image);
+        bullets[i].sprite.SetX(sPos + i * bullet.image.GetWidth());
+        bullets[i].sprite.SetY(screen.h - 10 * bullet.image.GetHeight());
+    }
+}
+Plymouth.SetDisplayPasswordFunction(PasswordFunction);
+
+// ── Question prompt (e.g. TPM PIN) ────────────────────────────────────────────
+fun DisplayQuestionCallback(prompt_text, entry) {
+    state.status = "pause";
+    question = null;
+    answer   = null;
+
+    if (entry == "")
+        entry = "<answer>";
+
+    question.image  = Image.Text(prompt_text, 1, 1, 1);
+    question.sprite = Sprite(question.image);
+    question.sprite.SetX(screen.half.w - question.image.GetWidth() / 2);
+    question.sprite.SetY(screen.h      - 4 * question.image.GetHeight());
+
+    answer.image  = Image.Text(entry, 1, 1, 1);
+    answer.sprite = Sprite(answer.image);
+    answer.sprite.SetX(screen.half.w - answer.image.GetWidth() / 2);
+    answer.sprite.SetY(screen.h      - 2 * answer.image.GetHeight());
+}
+Plymouth.SetDisplayQuestionFunction(DisplayQuestionCallback);
+
+// ── Normal display (clear prompts, resume animation) ──────────────────────────
+fun DisplayNormalFunction() {
+    state.status = "play";
+
+    bootProgress.show = 1;
+    bootProgress.sprite.SetOpacity(1);
+    statusPrompt.show = 1;
+    statusPrompt.sprite.SetOpacity(1);
+
+    bullets  = null;
+    prompt   = null;
+    message  = null;
+    question = null;
+    answer   = null;
+}
+Plymouth.SetDisplayNormalFunction(DisplayNormalFunction);
+
+// ── Keyboard input ────────────────────────────────────────────────────────────
+fun KeyInputFunction(key) {
+    inputs.key_press++;
+}
+Plymouth.SetKeyboardInputFunction(KeyInputFunction);
+
+// ── Status message (e.g. fsck output) ────────────────────────────────────────
+fun MessageFunction(text) {
+    message.image  = Image.Text(text, 1, 1, 1);
+    message.sprite = Sprite(message.image);
+    message.sprite.SetPosition(screen.half.w - message.image.GetWidth() / 2, message.image.GetHeight());
+}
+Plymouth.SetMessageFunction(MessageFunction);

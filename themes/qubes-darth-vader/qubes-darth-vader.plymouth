@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=qubes-darth-vader
+Description=Qubes OS boot theme with Darth Vader animation
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/qubes-darth-vader
+ScriptFile=/usr/share/plymouth/themes/qubes-darth-vader/qubes-darth-vader.script
