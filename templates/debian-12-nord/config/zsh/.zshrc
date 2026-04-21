@@ -20,8 +20,14 @@ bindkey '^[[1;5C' forward-word
 bindkey '^[[1;5D' backward-word
 
 # ── Aliases ───────────────────────────────────────────────────────────────────
-alias ls='ls --color=auto'
-alias ll='ls -lAh --color=auto'
+if command -v eza &>/dev/null; then
+  alias ls='eza --icons --group-directories-first'
+  alias ll='eza -lAh --icons --group-directories-first --git'
+  alias tree='eza --tree --icons'
+else
+  alias ls='ls --color=auto'
+  alias ll='ls -lAh --color=auto'
+fi
 alias grep='grep --color=auto'
 alias diff='diff --color=auto'
 
